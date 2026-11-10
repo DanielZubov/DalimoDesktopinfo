@@ -4,11 +4,9 @@ using System.Linq;
 using System.Net;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
-using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading.Tasks;
 using System.Windows;
-using System.Windows.Interop;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
@@ -23,10 +21,10 @@ namespace DalimoDesktopinfo
         private DispatcherTimer _updateTimer;
         private DispatcherTimer _autoResetTimer; // Таймер для возврата окна
         private DispatcherTimer _toastTimer;
+        private DispatcherTimer _restoreAfterMinimizeTimer;
         private DateTime _bootTime;
         private string _diagnosticResults = "Диагностика ещё не запускалась.";
         private bool _diagnosticsRunning;
-        private IntPtr _desktopHostWindow;
 
         private NotifyIcon _notifyIcon; // Иконка в трее
 
@@ -35,6 +33,7 @@ namespace DalimoDesktopinfo
             InitializeComponent();
             this.Loaded += MainWindow_Loaded;
             this.Closing += MainWindow_Closing;
+            this.StateChanged += MainWindow_StateChanged;
 
             _bootTime = DateTime.Now.AddMilliseconds(-Environment.TickCount);
 
@@ -43,6 +42,16 @@ namespace DalimoDesktopinfo
             {
                 ToastPanel.Visibility = Visibility.Collapsed;
                 _toastTimer.Stop();
+            };
+
+            _restoreAfterMinimizeTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
+            _restoreAfterMinimizeTimer.Tick += (s, e) =>
+            {
+                _restoreAfterMinimizeTimer.Stop();
+                if (Visibility == Visibility.Visible && WindowState == WindowState.Minimized)
+                {
+                    WindowState = WindowState.Normal;
+                }
             };
 
             // Таймер обновления данных (каждые 5 секунд)
@@ -64,6 +73,19 @@ namespace DalimoDesktopinfo
         {
             ApplySettings();
             ResetWindowPosition();
+        }
+
+        private void MainWindow_StateChanged(object sender, EventArgs e)
+        {
+            if (WindowState == WindowState.Minimized && Visibility == Visibility.Visible)
+            {
+                _restoreAfterMinimizeTimer.Stop();
+                _restoreAfterMinimizeTimer.Start();
+            }
+            else
+            {
+                _restoreAfterMinimizeTimer.Stop();
+            }
         }
 
         // --- Логика иконки в трее ---
@@ -106,7 +128,7 @@ namespace DalimoDesktopinfo
             var aboutItem = new ToolStripMenuItem("О программе");
             aboutItem.Click += (s, e) =>
             {
-                System.Windows.MessageBox.Show("DalimoDesktopInfo\n\nАвтор: ZubovDS by MadLab\nВерсия: 1.3\n\n© 2026", "О программе", MessageBoxButton.OK, MessageBoxImage.Information);
+                System.Windows.MessageBox.Show("DalimoDesktopInfo\n\nАвтор: ZubovDS by MadLab\nВерсия: 1.3.2\n\n© 2026", "О программе", MessageBoxButton.OK, MessageBoxImage.Information);
             };
 
             var exitItem = new ToolStripMenuItem("Выход");
@@ -195,45 +217,8 @@ namespace DalimoDesktopinfo
 
         private void ResetWindowPosition()
         {
-            AttachToDesktopHost();
             this.Left = SystemParameters.WorkArea.Width - this.ActualWidth - 10;
             this.Top = 10;
-        }
-
-        private void AttachToDesktopHost()
-        {
-            var windowHandle = new WindowInteropHelper(this).Handle;
-            if (windowHandle == IntPtr.Zero) return;
-
-            var currentParent = DesktopWindowInterop.GetParent(windowHandle);
-            if (_desktopHostWindow != IntPtr.Zero && currentParent == _desktopHostWindow) return;
-
-            var desktopHost = DesktopWindowInterop.FindDesktopHost();
-            if (desktopHost == IntPtr.Zero || desktopHost == currentParent) return;
-
-            var originalStyle = DesktopWindowInterop.GetWindowLongPtr(windowHandle, DesktopWindowInterop.GwlStyle);
-            var style = (originalStyle.ToInt64() & 0xFFFFFFFFL & ~DesktopWindowInterop.WsPopup) | DesktopWindowInterop.WsChild;
-            DesktopWindowInterop.SetWindowLongPtr(windowHandle, DesktopWindowInterop.GwlStyle, style);
-            DesktopWindowInterop.SetParent(windowHandle, desktopHost);
-
-            if (DesktopWindowInterop.GetParent(windowHandle) != desktopHost)
-            {
-                DesktopWindowInterop.SetParent(windowHandle, currentParent);
-                DesktopWindowInterop.SetWindowLongPtr(windowHandle, DesktopWindowInterop.GwlStyle, originalStyle.ToInt64());
-                return;
-            }
-
-            _desktopHostWindow = desktopHost;
-            DesktopWindowInterop.SetWindowPos(
-                windowHandle,
-                IntPtr.Zero,
-                0,
-                0,
-                0,
-                0,
-                DesktopWindowInterop.SwpNoMove | DesktopWindowInterop.SwpNoSize |
-                DesktopWindowInterop.SwpNoZOrder | DesktopWindowInterop.SwpNoActivate |
-                DesktopWindowInterop.SwpFrameChanged);
         }
 
         // --- Обработчики меню виджета ---
@@ -575,89 +560,6 @@ namespace DalimoDesktopinfo
             }
             NetworkList.ItemsSource = adapters;
         }
-    }
-
-    internal static class DesktopWindowInterop
-    {
-        public const int GwlStyle = -16;
-        public const long WsPopup = 0x80000000L;
-        public const long WsChild = 0x40000000L;
-        public const uint SwpNoSize = 0x0001;
-        public const uint SwpNoMove = 0x0002;
-        public const uint SwpNoZOrder = 0x0004;
-        public const uint SwpNoActivate = 0x0010;
-        public const uint SwpFrameChanged = 0x0020;
-
-        private const uint ProgmanWorkerMessage = 0x052C;
-        private const uint SmtoNormal = 0x0000;
-
-        private delegate bool EnumWindowsCallback(IntPtr window, IntPtr parameter);
-
-        public static IntPtr FindDesktopHost()
-        {
-            var progman = FindWindow("Progman", null);
-            if (progman != IntPtr.Zero)
-            {
-                SendMessageTimeout(progman, ProgmanWorkerMessage, new IntPtr(0xD), new IntPtr(1), SmtoNormal, 1000, out _);
-            }
-
-            var desktopHost = IntPtr.Zero;
-            EnumWindows((window, parameter) =>
-            {
-                if (FindWindowEx(window, IntPtr.Zero, "SHELLDLL_DefView", null) == IntPtr.Zero) return true;
-                desktopHost = FindWindowEx(IntPtr.Zero, window, "WorkerW", null);
-                return false;
-            }, IntPtr.Zero);
-
-            return desktopHost;
-        }
-
-        public static IntPtr GetWindowLongPtr(IntPtr window, int index)
-        {
-            return IntPtr.Size == 8
-                ? GetWindowLongPtr64(window, index)
-                : new IntPtr(GetWindowLong32(window, index));
-        }
-
-        public static IntPtr SetWindowLongPtr(IntPtr window, int index, long value)
-        {
-            return IntPtr.Size == 8
-                ? SetWindowLongPtr64(window, index, new IntPtr(value))
-                : new IntPtr(SetWindowLong32(window, index, unchecked((int)value)));
-        }
-
-        [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
-        private static extern IntPtr FindWindow(string className, string windowName);
-
-        [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
-        private static extern IntPtr FindWindowEx(IntPtr parent, IntPtr childAfter, string className, string windowName);
-
-        [DllImport("user32.dll", SetLastError = true)]
-        private static extern bool EnumWindows(EnumWindowsCallback callback, IntPtr parameter);
-
-        [DllImport("user32.dll", SetLastError = true)]
-        private static extern IntPtr SendMessageTimeout(IntPtr window, uint message, IntPtr wParam, IntPtr lParam, uint flags, uint timeout, out IntPtr result);
-
-        [DllImport("user32.dll", SetLastError = true)]
-        public static extern IntPtr SetParent(IntPtr child, IntPtr newParent);
-
-        [DllImport("user32.dll", SetLastError = true)]
-        public static extern IntPtr GetParent(IntPtr window);
-
-        [DllImport("user32.dll", EntryPoint = "GetWindowLongW", SetLastError = true)]
-        private static extern int GetWindowLong32(IntPtr window, int index);
-
-        [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW", SetLastError = true)]
-        private static extern IntPtr GetWindowLongPtr64(IntPtr window, int index);
-
-        [DllImport("user32.dll", EntryPoint = "SetWindowLongW", SetLastError = true)]
-        private static extern int SetWindowLong32(IntPtr window, int index, int value);
-
-        [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW", SetLastError = true)]
-        private static extern IntPtr SetWindowLongPtr64(IntPtr window, int index, IntPtr value);
-
-        [DllImport("user32.dll", SetLastError = true)]
-        public static extern bool SetWindowPos(IntPtr window, IntPtr insertAfter, int x, int y, int width, int height, uint flags);
     }
 
     public class NetworkInfo
