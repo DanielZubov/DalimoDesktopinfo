@@ -18,6 +18,8 @@ namespace DalimoDesktopinfo
 {
     public partial class MainWindow : Window
     {
+        private const string AboutInformation = "DalimoDesktopInfo\n\nАвтор: ZubovDS\nВерсия: 1.3.3\n\n© MadLab 2026";
+
         private DispatcherTimer _updateTimer;
         private DispatcherTimer _autoResetTimer; // Таймер для возврата окна
         private DispatcherTimer _toastTimer;
@@ -103,7 +105,7 @@ namespace DalimoDesktopinfo
                 _notifyIcon.Icon = Drawing.SystemIcons.Application;
             }
 
-            _notifyIcon.Text = "Dalimo Desktop Info";
+            _notifyIcon.Text = "DalimoDesktopInfo";
             _notifyIcon.Visible = true;
 
             // Создаем контекстное меню для трея (точно такое же, как у виджета)
@@ -128,7 +130,7 @@ namespace DalimoDesktopinfo
             var aboutItem = new ToolStripMenuItem("О программе");
             aboutItem.Click += (s, e) =>
             {
-                System.Windows.MessageBox.Show("DalimoDesktopInfo\n\nАвтор: ZubovDS\nВерсия: 1.3.3\n\n© MadLab 2026", "О программе", MessageBoxButton.OK, MessageBoxImage.Information);
+                ShowAboutInformation();
             };
 
             var exitItem = new ToolStripMenuItem("Выход");
@@ -234,7 +236,12 @@ namespace DalimoDesktopinfo
 
         private void MenuAbout_Click(object sender, RoutedEventArgs e)
         {
-            System.Windows.MessageBox.Show("DalimoDesktopInfo\n\nАвтор: ZubovDS by Dalimo\nВерсия: 1.3.1/\n\n© 2026", "О программе", MessageBoxButton.OK, MessageBoxImage.Information);
+            ShowAboutInformation();
+        }
+
+        private void ShowAboutInformation()
+        {
+            System.Windows.MessageBox.Show(AboutInformation, "О программе", MessageBoxButton.OK, MessageBoxImage.Information);
         }
 
         private void MenuExit_Click(object sender, RoutedEventArgs e)
