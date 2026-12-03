@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Runtime.InteropServices;
 using System.Collections.Generic;
 using System.Linq;
 using System.Net;
@@ -18,7 +19,7 @@ namespace DalimoDesktopinfo
 {
     public partial class MainWindow : Window
     {
-        private const string AboutInformation = "DalimoDesktopInfo\n\nАвтор: ZubovDS\nВерсия: 1.3.3\n\n© MadLab 2026";
+        private const string AboutInformation = "DalimoDesktopInfo\n\nАвтор: ZubovDS\nВерсия: 1.3.5\n\n© MadLab 2026";
 
         private DispatcherTimer _updateTimer;
         private DispatcherTimer _autoResetTimer; // Таймер для возврата окна
@@ -29,6 +30,10 @@ namespace DalimoDesktopinfo
         private bool _diagnosticsRunning;
 
         private NotifyIcon _notifyIcon; // Иконка в трее
+                                        // 1. Объявляем системную функцию (безопасно и надёжно)
+        [DllImport("kernel32.dll")]
+        [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+        private static extern long GetTickCount64();
 
         public MainWindow()
         {
@@ -37,7 +42,7 @@ namespace DalimoDesktopinfo
             this.Closing += MainWindow_Closing;
             this.StateChanged += MainWindow_StateChanged;
 
-            _bootTime = DateTime.Now.AddMilliseconds(-Environment.TickCount);
+            _bootTime = DateTime.Now.AddMilliseconds(-GetTickCount64());
 
             _toastTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
             _toastTimer.Tick += (s, e) =>
