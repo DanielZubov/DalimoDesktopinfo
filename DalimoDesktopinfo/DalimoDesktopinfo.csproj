@@ -7,11 +7,12 @@
     <ImplicitUsings>disable</ImplicitUsings>
 	<GenerateGlobalUsings>false</GenerateGlobalUsings>
     <UseWPF>true</UseWPF>
-    <ApplicationIcon>Dalimo.ico</ApplicationIcon>
+    <ApplicationIcon>Dalimo_g.ico</ApplicationIcon>
   </PropertyGroup>
 
   <ItemGroup>
-    <Content Include="Dalimo.ico" />
+    <Content Include="Dalimo_g.ico" />
+    <Resource Include="madlab_logo 128x128.png" />
   </ItemGroup>
 
   <ItemGroup>

@@ -246,7 +246,59 @@ namespace DalimoDesktopinfo
 
         private void ShowAboutInformation()
         {
-            System.Windows.MessageBox.Show(AboutInformation, "О программе", MessageBoxButton.OK, MessageBoxImage.Information);
+            var aboutWindow = new Window
+            {
+                Title = "О программе",
+                Width = 420,
+                Height = 240,
+                ResizeMode = ResizeMode.NoResize,
+                WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                Owner = this
+            };
+
+            var layout = new System.Windows.Controls.Grid { Margin = new Thickness(20) };
+            layout.ColumnDefinitions.Add(new System.Windows.Controls.ColumnDefinition { Width = GridLength.Auto });
+            layout.ColumnDefinitions.Add(new System.Windows.Controls.ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            layout.RowDefinitions.Add(new System.Windows.Controls.RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+            layout.RowDefinitions.Add(new System.Windows.Controls.RowDefinition { Height = GridLength.Auto });
+
+            var logo = new System.Windows.Controls.Image
+            {
+                Source = new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/madlab_logo%20128x128.png", UriKind.Absolute)),
+                Width = 128,
+                Height = 128,
+                Stretch = Stretch.Uniform,
+                Margin = new Thickness(0, 0, 18, 0),
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            System.Windows.Controls.Grid.SetRowSpan(logo, 2);
+
+            var information = new System.Windows.Controls.TextBlock
+            {
+                Text = AboutInformation,
+                FontSize = 14,
+                TextWrapping = TextWrapping.Wrap,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            System.Windows.Controls.Grid.SetColumn(information, 1);
+
+            var closeButton = new System.Windows.Controls.Button
+            {
+                Content = "Закрыть",
+                Width = 90,
+                IsCancel = true,
+                HorizontalAlignment = System.Windows.HorizontalAlignment.Center,
+                Margin = new Thickness(0, 12, 0, 0),
+                Padding = new Thickness(8, 4, 8, 4)
+            };
+            System.Windows.Controls.Grid.SetColumn(closeButton, 1);
+            System.Windows.Controls.Grid.SetRow(closeButton, 1);
+
+            layout.Children.Add(logo);
+            layout.Children.Add(information);
+            layout.Children.Add(closeButton);
+            aboutWindow.Content = layout;
+            aboutWindow.ShowDialog();
         }
 
         private void MenuExit_Click(object sender, RoutedEventArgs e)
