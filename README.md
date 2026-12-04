@@ -1,5 +1,7 @@
 # 🖥️ DalimoDesktopInfo
 
+![Logo](https://img.shields.io/badge/Platform-Windows-blue?style=flat-square)
+
 Легковесный и настраиваемый виджет для рабочего стола Windows, предназначенный для отображения ключевой системной информации. Идеально подходит для развертывания в домене через групповые политики (GPO).
 
 ![Platform](https://img.shields.io/badge/Platform-Windows-blue?style=flat-square)
@@ -20,7 +22,7 @@
 
 ## 🚀 Установка и развертывание
 
-1.  Скачайте последний релиз из раздела [Releases](https://github.com/DanielZubov/DalimoDesktopinfo/releases).
+1.  Скачайте последний релиз из раздела [Releases](https://gitlab.dalimo.org/zubovds/DalimoDesktopinfo/-/releases).
 2.  Скопируйте исполняемый файл в папку (например, `C:\Program Files\DalimoDesktopInfo`).
 3.  Запустите `DalimoDesktopinfo_*.exe`.
 
