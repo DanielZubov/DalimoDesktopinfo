@@ -1,6 +1,6 @@
 # 🖥️ DalimoDesktopInfo
 
-![Logo](https://img.shields.io/badge/Platform-Windows-blue?style=flat-square)
+![Logo](https://gitlab.dalimo.org/zubovds/DalimoDesktopinfo/-/raw/75f9aff8d5b9a3a0f6d5d60aafd4d5fcdcfd4709/madlab_logo%20128x128.png)
 
 Легковесный и настраиваемый виджет для рабочего стола Windows, предназначенный для отображения ключевой системной информации. Идеально подходит для развертывания в домене через групповые политики (GPO).
 
