@@ -40,4 +40,6 @@
 ## 👤 Автор
 
 **ZubovDS by MadLab**
+
+
 ![Logo](https://gitlab.dalimo.org/zubovds/DalimoDesktopinfo/-/raw/75f9aff8d5b9a3a0f6d5d60aafd4d5fcdcfd4709/madlab_logo%20128x128.png)
