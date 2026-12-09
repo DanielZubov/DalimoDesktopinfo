@@ -8,9 +8,11 @@ using System.Net.Sockets;
 using System.Text;
 using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
+using System.Windows.Shapes;
 using System.Windows.Threading;
 using System.Windows.Forms; // Для трея
 using Drawing = System.Drawing; // Чтобы не было конфликта имен с WPF
@@ -19,15 +21,25 @@ namespace DalimoDesktopinfo
 {
     public partial class MainWindow : Window
     {
-        private const string AboutInformation = "DalimoDesktopInfo\n\nАвтор: ZubovDS\nВерсия: 1.3.5\n\n© MadLab 2026";
+        private const string AboutInformation = "DalimoDesktopInfo\n\nАвтор: ZubovDS\nВерсия: 1.3.6\n\n© MadLab 2026";
 
         private DispatcherTimer _updateTimer;
         private DispatcherTimer _autoResetTimer; // Таймер для возврата окна
         private DispatcherTimer _toastTimer;
         private DispatcherTimer _restoreAfterMinimizeTimer;
+        private DispatcherTimer _holidayTimer;
+        private DispatcherTimer _yearProgressTimer;
+        private DispatcherTimer _wishTimer;
+        private DispatcherTimer _snowTimer;
         private DateTime _bootTime;
         private string _diagnosticResults = "Диагностика ещё не запускалась.";
         private bool _diagnosticsRunning;
+        private string _themeMode = "Auto";
+        private bool _isNewYearTheme;
+        private bool _showingNewYearWish;
+        private bool _snowflakesCreated;
+        private readonly Random _random = new Random();
+        private readonly List<Snowflake> _snowflakes = new List<Snowflake>();
 
         private NotifyIcon _notifyIcon; // Иконка в трее
                                         // 1. Объявляем системную функцию (безопасно и надёжно)
@@ -41,6 +53,7 @@ namespace DalimoDesktopinfo
             this.Loaded += MainWindow_Loaded;
             this.Closing += MainWindow_Closing;
             this.StateChanged += MainWindow_StateChanged;
+            this.IsVisibleChanged += MainWindow_IsVisibleChanged;
 
             _bootTime = DateTime.Now.AddMilliseconds(-GetTickCount64());
 
@@ -79,7 +92,213 @@ namespace DalimoDesktopinfo
         private void MainWindow_Loaded(object sender, RoutedEventArgs e)
         {
             ApplySettings();
+            InitializeHolidayFeatures();
             ResetWindowPosition();
+        }
+
+        private void InitializeHolidayFeatures()
+        {
+            if (_holidayTimer != null) return;
+
+            UpdateNewYearCountdown();
+            UpdateYearProgress();
+            UpdateThemeForDate();
+
+            _holidayTimer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(1) };
+            _holidayTimer.Tick += (s, e) =>
+            {
+                UpdateNewYearCountdown();
+                UpdateThemeForDate();
+            };
+            _holidayTimer.Start();
+
+            _yearProgressTimer = new DispatcherTimer { Interval = TimeSpan.FromHours(1) };
+            _yearProgressTimer.Tick += (s, e) => UpdateYearProgress();
+            _yearProgressTimer.Start();
+
+            _wishTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
+            _wishTimer.Tick += (s, e) =>
+            {
+                _wishTimer.Stop();
+                _showingNewYearWish = false;
+                UpdateNewYearCountdown();
+            };
+
+            _snowTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(50) };
+            _snowTimer.Tick += (s, e) => UpdateSnowflakes();
+            if (_isNewYearTheme && IsVisible) _snowTimer.Start();
+        }
+
+        private void UpdateNewYearCountdown()
+        {
+            if (_showingNewYearWish) return;
+
+            var now = DateTime.Now;
+            var nextNewYear = new DateTime(now.Year + 1, 1, 1);
+            var remaining = nextNewYear - now;
+            NewYearCountdown.Text = string.Format(
+                "🥨 До Нового года: {0} {1} {2}ч {3}м 🔔",
+                remaining.Days,
+                GetDayWord(remaining.Days),
+                remaining.Hours,
+                remaining.Minutes);
+        }
+
+        private static string GetDayWord(int days)
+        {
+            var lastTwoDigits = days % 100;
+            if (lastTwoDigits >= 11 && lastTwoDigits <= 14) return "дней";
+
+            switch (days % 10)
+            {
+                case 1: return "день";
+                case 2:
+                case 3:
+                case 4: return "дня";
+                default: return "дней";
+            }
+        }
+
+        private void UpdateYearProgress()
+        {
+            var now = DateTime.Now;
+            var yearStart = new DateTime(now.Year, 1, 1);
+            var nextNewYear = new DateTime(now.Year + 1, 1, 1);
+            var progress = (now - yearStart).TotalMilliseconds / (nextNewYear - yearStart).TotalMilliseconds * 100;
+            NewYearProgress.Value = Math.Max(0, Math.Min(100, progress));
+        }
+
+        private void UpdateThemeForDate()
+        {
+            var now = DateTime.Now;
+            if (_themeMode == "NewYear" && now.Month == 1 && now.Day == 1)
+            {
+                _themeMode = "Auto";
+                var settings = SettingsManager.Load();
+                settings.ThemeMode = _themeMode;
+                try { SettingsManager.Save(settings); }
+                catch { }
+            }
+
+            var shouldUseNewYearTheme = _themeMode == "NewYear"
+                || _themeMode == "Auto" && now.Month == 12;
+            SetNewYearTheme(shouldUseNewYearTheme);
+        }
+
+        private void SetNewYearTheme(bool enabled)
+        {
+            _isNewYearTheme = enabled;
+            NewYearPanel.Visibility = enabled ? Visibility.Visible : Visibility.Collapsed;
+            SnowCanvas.Visibility = enabled ? Visibility.Visible : Visibility.Collapsed;
+
+            var snowCap = DiagnosticsButton.Template.FindName("ButtonSnowCap", DiagnosticsButton) as FrameworkElement;
+            if (snowCap != null) snowCap.Visibility = enabled ? Visibility.Visible : Visibility.Collapsed;
+
+            if (enabled)
+            {
+                CreateSnowflakes();
+                if (_snowTimer != null && IsVisible) _snowTimer.Start();
+            }
+            else if (_snowTimer != null)
+            {
+                _snowTimer.Stop();
+            }
+        }
+
+        private void CreateSnowflakes()
+        {
+            if (_snowflakesCreated) return;
+
+            SnowCanvas.UpdateLayout();
+            var width = Math.Max(1, SnowCanvas.ActualWidth > 0 ? SnowCanvas.ActualWidth : ActualWidth);
+            var height = Math.Max(1, SnowCanvas.ActualHeight > 0 ? SnowCanvas.ActualHeight : ActualHeight);
+
+            for (var i = 0; i < 20; i++)
+            {
+                var size = 2 + _random.NextDouble() * 3;
+                var flake = new Snowflake
+                {
+                    Element = new Ellipse
+                    {
+                        Width = size,
+                        Height = size,
+                        Fill = Brushes.White,
+                        Opacity = 0.4 + _random.NextDouble() * 0.5
+                    },
+                    X = _random.NextDouble() * width,
+                    Y = _random.NextDouble() * height,
+                    Speed = 0.8 + _random.NextDouble() * 1.5,
+                    Drift = (_random.NextDouble() - 0.5) * 0.8
+                };
+
+                _snowflakes.Add(flake);
+                SnowCanvas.Children.Add(flake.Element);
+                Canvas.SetLeft(flake.Element, flake.X);
+                Canvas.SetTop(flake.Element, flake.Y);
+            }
+
+            _snowflakesCreated = true;
+        }
+
+        private void UpdateSnowflakes()
+        {
+            var width = SnowCanvas.ActualWidth;
+            var height = SnowCanvas.ActualHeight;
+            if (width <= 0 || height <= 0) return;
+
+            foreach (var flake in _snowflakes)
+            {
+                flake.Y += flake.Speed;
+                flake.X += flake.Drift;
+                if (flake.Y > height)
+                {
+                    flake.Y = -flake.Element.Height;
+                    flake.X = _random.NextDouble() * width;
+                }
+                if (flake.X < 0) flake.X = width;
+                else if (flake.X > width) flake.X = 0;
+
+                Canvas.SetLeft(flake.Element, flake.X);
+                Canvas.SetTop(flake.Element, flake.Y);
+            }
+        }
+
+        private void MainWindow_IsVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
+        {
+            if (_snowTimer == null || !_isNewYearTheme) return;
+
+            if (IsVisible) _snowTimer.Start();
+            else _snowTimer.Stop();
+        }
+
+        private void NewYearCountdown_Click(object sender, MouseButtonEventArgs e)
+        {
+            var wishes = new[]
+            {
+                "Пусть новый год принесёт радость!",
+                "Желаю счастья, здоровья и удачи!",
+                "Пусть сбудутся самые добрые мечты!",
+                "Тепла, уюта и отличного настроения!",
+                "Пусть каждый день будет чуточку лучше!",
+                "Побольше радостных событий в новом году!",
+                "Пусть рядом будут любимые люди!",
+                "Успехов, вдохновения и чудес!"
+            };
+
+            _showingNewYearWish = true;
+            NewYearCountdown.Text = "🥨 " + wishes[_random.Next(wishes.Length)] + " 🔔";
+            _wishTimer.Stop();
+            _wishTimer.Start();
+            e.Handled = true;
+        }
+
+        private sealed class Snowflake
+        {
+            public Ellipse Element;
+            public double X;
+            public double Y;
+            public double Speed;
+            public double Drift;
         }
 
         private void MainWindow_StateChanged(object sender, EventArgs e)
@@ -188,6 +407,7 @@ namespace DalimoDesktopinfo
         public void ApplySettings()
         {
             var s = SettingsManager.Load();
+            _themeMode = s.ThemeMode == "Default" || s.ThemeMode == "NewYear" ? s.ThemeMode : "Auto";
 
             try
             {
@@ -219,6 +439,9 @@ namespace DalimoDesktopinfo
                 catch { TxtUptime.Foreground = Brushes.Cyan; }
             }
 
+            UpdateNewYearCountdown();
+            UpdateYearProgress();
+            UpdateThemeForDate();
             UpdateData();
         }
 

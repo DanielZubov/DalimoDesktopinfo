@@ -8,6 +8,7 @@ namespace DalimoDesktopinfo
         // Фон
         [DataMember] public string BackgroundColor { get; set; } = "#000000";
         [DataMember] public int BackgroundOpacity { get; set; } = 60;
+        [DataMember] public string ThemeMode { get; set; } = "Auto";
 
         // Host
         [DataMember] public double HostFontSize { get; set; } = 14;

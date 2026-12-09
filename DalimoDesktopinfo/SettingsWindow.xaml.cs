@@ -37,6 +37,8 @@ namespace DalimoDesktopinfo
             TxtIpColor.Text = s.IpColor;
 
             TxtBgColor.Text = s.BackgroundColor;
+            CmbTheme.SelectedValue = string.IsNullOrWhiteSpace(s.ThemeMode) ? "Auto" : s.ThemeMode;
+            if (CmbTheme.SelectedItem == null) CmbTheme.SelectedValue = "Auto";
 
             // 2. Теперь присваиваем значение. Событие сработает и обновит текст!
             SliderOpacity.Value = s.BackgroundOpacity;
@@ -61,7 +63,8 @@ namespace DalimoDesktopinfo
                     IpFontSize = double.Parse(TxtIpSize.Text),
                     IpColor = TxtIpColor.Text,
                     BackgroundColor = TxtBgColor.Text,
-                    BackgroundOpacity = (int)SliderOpacity.Value
+                    BackgroundOpacity = (int)SliderOpacity.Value,
+                    ThemeMode = CmbTheme.SelectedValue as string ?? "Auto"
                 };
 
                 SettingsManager.Save(s);

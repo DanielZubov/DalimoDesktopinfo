@@ -87,6 +87,7 @@
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
 
                     <TextBlock Text="Цвет фона (HEX):" Grid.Row="0" Grid.Column="0" VerticalAlignment="Center"/>
@@ -98,6 +99,13 @@
                         <!-- Добавили Width="40" чтобы текст не прыгал и не вылезал -->
                         <TextBlock x:Name="TxtOpacityValue" Text="60%" Margin="10,0,0,0" Width="40" VerticalAlignment="Center"/>
                     </StackPanel>
+
+                    <TextBlock Text="Тема оформления:" Grid.Row="2" Grid.Column="0" VerticalAlignment="Center" Margin="0,5"/>
+                    <ComboBox x:Name="CmbTheme" Grid.Row="2" Grid.Column="1" Margin="0,5" SelectedValuePath="Tag">
+                        <ComboBoxItem Content="Автоматически (с 1 декабря)" Tag="Auto"/>
+                        <ComboBoxItem Content="Обычная" Tag="Default"/>
+                        <ComboBoxItem Content="Новогодняя" Tag="NewYear"/>
+                    </ComboBox>
                 </Grid>
             </TabItem>
         </TabControl>
